@@ -1,0 +1,88 @@
+# Reusable workflow. See examples/ci.yml for how to call it.
+name: Agentic repair
+
+on:
+  workflow_call:
+    inputs:
+      test-command: {type: string, required: true}
+      install-command: {type: string, default: ""}
+      python-version: {type: string, default: "3.12"}
+      llm-base-url: {type: string, default: "https://ollama.com/v1"}
+      llm-model: {type: string, default: "gpt-oss:120b"}
+      attempts: {type: number, default: 3}
+      timeout: {type: number, default: 900}
+      allow-test-edits: {type: boolean, default: false}
+      dashboard-url: {type: string, default: ""}
+    secrets:
+      llm-api-key: {required: true}
+      pr-token: {required: false}
+      dashboard-secret: {required: false}
+
+permissions: {}
+
+jobs:
+  # Runs AI-generated code, so it only ever gets a read-only token.
+  fix:
+    # Skips repair branches (no loops) and forks (no secrets for strangers' code).
+    if: >-
+      !cancelled()
+      && contains(fromJSON('["push", "pull_request", "schedule", "workflow_dispatch"]'), github.event_name)
+      && github.ref_type != 'tag'
+      && !startsWith(github.head_ref || github.ref_name, 'agentic-repair/')
+      && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ inputs.python-version }}
+      - uses: AbhinavDShetty/hacktofuture4-D05/actions/fix@v1
+        with:
+          test-command: ${{ inputs.test-command }}
+          install-command: ${{ inputs.install-command }}
+          llm-api-key: ${{ secrets.llm-api-key }}
+          llm-base-url: ${{ inputs.llm-base-url }}
+          llm-model: ${{ inputs.llm-model }}
+          attempts: ${{ inputs.attempts }}
+          timeout: ${{ inputs.timeout }}
+          allow-test-edits: ${{ inputs.allow-test-edits }}
+          output: ${{ runner.temp }}/agentic-result.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agentic-repair-result
+          path: ${{ runner.temp }}/agentic-result.json
+          overwrite: true
+          retention-days: 7
+
+  # Holds the write token, so it never checks out or runs repository code.
+  publish:
+    needs: fix
+    if: ${{ !cancelled() && needs.fix.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: agentic-repair-result
+          path: ${{ runner.temp }}/agentic
+      - uses: AbhinavDShetty/hacktofuture4-D05/actions/publish@v1
+        with:
+          result: ${{ runner.temp }}/agentic/agentic-result.json
+          github-token: ${{ secrets.pr-token || github.token }}
+          sha: ${{ github.event.pull_request.head.sha || github.sha }}
+          branch: ${{ github.head_ref || github.ref_name }}
+          test-command: ${{ inputs.test-command }}
+          install-command: ${{ inputs.install-command }}
+          allow-test-edits: ${{ inputs.allow-test-edits }}
+          dashboard-url: ${{ inputs.dashboard-url }}
+          dashboard-secret: ${{ secrets.dashboard-secret }}
