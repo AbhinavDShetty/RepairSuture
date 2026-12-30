@@ -1,0 +1,34 @@
+# Copy to .github/workflows/ci.yml in your repository and adjust the commands.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+
+  repair:
+    needs: test
+    if: failure()
+    uses: AbhinavDShetty/hacktofuture4-D05/.github/workflows/repair.yml@v1
+    permissions:
+      contents: write
+      pull-requests: write
+    with:
+      python-version: "3.12"
+      install-command: pip install -r requirements.txt
+      test-command: pytest -q
+    secrets:
+      llm-api-key: ${{ secrets.LLM_API_KEY }}

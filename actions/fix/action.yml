@@ -1,0 +1,32 @@
+name: Agentic repair - fix
+description: Diagnose a failing command, fix the checkout, and verify the fix. Needs no write access.
+inputs:
+  test-command: {description: Command that fails, required: true}
+  install-command: {description: Runs before the test command, default: ""}
+  llm-api-key: {description: API key for the LLM endpoint, default: ""}
+  llm-base-url: {description: OpenAI-compatible base URL, default: "https://ollama.com/v1"}
+  llm-model: {description: Model name, default: "gpt-oss:120b"}
+  attempts: {description: Maximum number of fixes to try, default: "3"}
+  timeout: {description: Seconds allowed for each run of the commands, default: "900"}
+  allow-test-edits: {description: Let fixes change test files, default: "false"}
+  output: {description: Where to write the result JSON, required: true}
+outputs:
+  status:
+    description: fixed, no_fix or not_reproduced
+    value: ${{ steps.fix.outputs.status }}
+runs:
+  using: composite
+  steps:
+    - id: fix
+      shell: bash
+      env:
+        AGENTIC_TEST_COMMAND: ${{ inputs.test-command }}
+        AGENTIC_INSTALL_COMMAND: ${{ inputs.install-command }}
+        AGENTIC_LLM_API_KEY: ${{ inputs.llm-api-key }}
+        AGENTIC_LLM_BASE_URL: ${{ inputs.llm-base-url }}
+        AGENTIC_LLM_MODEL: ${{ inputs.llm-model }}
+        AGENTIC_ATTEMPTS: ${{ inputs.attempts }}
+        AGENTIC_TIMEOUT: ${{ inputs.timeout }}
+        AGENTIC_ALLOW_TEST_EDITS: ${{ inputs.allow-test-edits }}
+        AGENTIC_RESULT: ${{ inputs.output }}
+      run: python3 -I "$GITHUB_ACTION_PATH/../../repair.py" fix --output "$AGENTIC_RESULT"

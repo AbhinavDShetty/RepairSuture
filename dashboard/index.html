@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agentic CI/CD Repair</title>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #1a1a1a;
+            color: #ccc;
+            min-height: 100vh;
+        }
+
+        /* ---- Header ---- */
+        .header {
+            background: #222;
+            border-bottom: 1px solid #2e2e2e;
+            padding: 16px 32px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header h1 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #eee;
+            letter-spacing: -0.02em;
+        }
+
+        .header-subtitle {
+            font-size: 0.72rem;
+            color: #777;
+            font-weight: 400;
+            margin-top: 2px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.72rem;
+            color: #777;
+        }
+
+        .live-dot {
+            width: 7px;
+            height: 7px;
+            background: #22c55e;
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* ---- Container ---- */
+        .container {
+            padding: 24px 32px 80px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 100px 24px;
+            color: #666;
+            font-size: 0.88rem;
+        }
+
+        .empty-state .primary {
+            color: #999;
+            font-weight: 500;
+            font-size: 0.95rem;
+            margin-bottom: 6px;
+        }
+
+        /* ---- Card ---- */
+        .card {
+            background: #242424;
+            border: 1px solid #2e2e2e;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 14px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #282828;
+            border-bottom: 1px solid #2e2e2e;
+        }
+
+        .card-header-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .card-repo {
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: #ddd;
+        }
+
+        .card-commit {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            color: #666;
+            font-weight: 400;
+        }
+
+        .card-body {
+            padding: 20px 24px;
+        }
+
+        /* ---- Badges ---- */
+        .badge {
+            display: inline-block;
+            font-size: 0.62rem;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 3px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            flex-shrink: 0;
+        }
+
+        .badge-pending  { background: #332b00; color: #ca8a04; border: 1px solid #3d3400; }
+        .badge-passed   { background: #0a2e16; color: #4ade80; border: 1px solid #0f3d1e; }
+        .badge-resolved { background: #0a2e16; color: #4ade80; border: 1px solid #0f3d1e; }
+        .badge-failed   { background: #2e0a0a; color: #f87171; border: 1px solid #3d0f0f; }
+
+        /* ---- Logs ---- */
+        .section-label {
+            display: block;
+            font-size: 0.65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        pre {
+            background: #1a1a1a;
+            border: 1px solid #2e2e2e;
+            border-radius: 5px;
+            padding: 14px 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.73rem;
+            line-height: 1.7;
+            overflow-x: auto;
+            max-height: 160px;
+            overflow-y: auto;
+            color: #aaa;
+            margin: 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        pre.error-log {
+            color: #f87171;
+            background: #1f1212;
+            border-color: #2e1a1a;
+        }
+
+        pre.patch-log {
+            color: #86efac;
+            background: #121f12;
+            border-color: #1a2e1a;
+        }
+
+        /* ---- Divider ---- */
+        .divider {
+            border: none;
+            border-top: 1px solid #2e2e2e;
+            margin: 0;
+        }
+
+        /* ---- Agent Grid ---- */
+        .agent-grid {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 24px;
+        }
+
+        .agent-section {
+            min-width: 0;
+        }
+
+        .agent-label {
+            font-size: 0.65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #666;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #2e2e2e;
+        }
+
+        .agent-section p {
+            font-size: 0.84rem;
+            line-height: 1.7;
+            color: #bbb;
+        }
+
+        .patch-label {
+            margin-top: 20px;
+        }
+
+        /* ---- Actions ---- */
+        .actions {
+            margin-top: 24px;
+            padding-top: 16px;
+            border-top: 1px solid #2e2e2e;
+            text-align: center;
+        }
+
+        /* ---- Result ---- */
+        .result-ok {
+            text-align: center;
+            padding: 4px 0;
+        }
+
+        .result-ok a {
+            font-size: 0.78rem;
+            color: #888;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .result-ok a:hover { color: #ccc; }
+
+        /* ---- Responsive ---- */
+        @media (max-width: 900px) {
+            .agent-grid { grid-template-columns: 1fr; }
+            .container { padding: 16px 16px 60px; }
+            .header { padding: 14px 16px; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <div>
+            <h1>Agentic CI/CD Repair</h1>
+            <div class="header-subtitle">Repairs reported by your workflows</div>
+        </div>
+        <div class="header-right">
+            <span class="live-dot"></span>
+            <span id="live">Live</span>
+        </div>
+    </div>
+
+    <div class="container" id="reports">
+        <div class="empty-state"><p class="primary">Loading...</p></div>
+    </div>
+
+    <script>
+        const LABELS = {
+            pr_opened: ['Pull request opened', 'badge-resolved'],
+            no_fix: ['No verified fix', 'badge-failed'],
+            publish_failed: ['Fix found, pull request failed', 'badge-failed'],
+            not_reproduced: ['Failure not reproduced', 'badge-pending'],
+        };
+
+        function el(tag, cls, text) {
+            const node = document.createElement(tag);
+            if (cls) node.className = cls;
+            if (text) node.textContent = text;  // textContent: reports are untrusted
+            return node;
+        }
+
+        function section(label, body, tag = 'p', cls = '') {
+            const node = el('div', 'agent-section');
+            node.append(el('div', 'agent-label', label), el(tag, cls, body || 'None'));
+            return node;
+        }
+
+        function card(r) {
+            const [label, badge] = LABELS[r.status];
+            const node = el('div', 'card'), header = el('div', 'card-header'), left = el('div', 'card-header-left');
+            left.append(el('span', 'card-repo', r.repo), el('span', 'card-commit', r.branch + ' @ ' + r.sha.slice(0, 7)));
+            header.append(left, el('span', 'badge ' + badge, label));
+            const body = el('div', 'card-body'), grid = el('div', 'agent-grid');
+            const main = section('Root cause', r.root_cause), side = section('Summary', r.explanation);
+            if (r.diff) {
+                main.append(el('div', 'agent-label patch-label', 'Proposed change'), el('pre', 'patch-log', r.diff));
+                side.append(el('div', 'agent-label patch-label', 'AI review (advisory): ' + r.risk), el('p', '', r.concerns));
+            }
+            if (r.pr_url) {
+                const actions = el('div', 'actions'), ok = el('div', 'result-ok'), link = el('a', '', 'Review pull request');
+                link.href = r.pr_url; link.target = '_blank'; link.rel = 'noopener';
+                ok.append(link); actions.append(ok); side.append(actions);
+            }
+            grid.append(main, side);
+            body.append(el('span', 'section-label', 'Error log'), el('pre', 'error-log', r.log), el('br'), grid);
+            node.append(header, body);
+            return node;
+        }
+
+        let last = '';
+        async function refresh() {
+            const live = document.getElementById('live');
+            try {
+                const res = await fetch('/api/reports');
+                if (!res.ok) throw new Error(res.status);
+                const text = await res.text();
+                live.textContent = 'Live';
+                if (text === last) return;  // keep scroll positions when nothing changed
+                last = text;
+                const reports = JSON.parse(text), container = document.getElementById('reports');
+                container.replaceChildren(...reports.map(card));
+                if (!reports.length) container.append(el('div', 'empty-state', 'No repairs reported yet.'));
+            } catch { live.textContent = 'Disconnected'; }
+        }
+        refresh();
+        setInterval(refresh, 10000);
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,39 @@
+name: CI
+on:
+  push: {branches: [main]}
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -r dashboard/requirements.txt -r tests/requirements.txt
+      - run: pytest -q
+  action:
+    # Runs the real fix action against a scripted model.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Add a broken module and start the scripted model
+        run: |
+          printf 'def add(a, b):\n    return a - b\n' > calc.py
+          git add calc.py
+          python3 tests/fake_llm.py 8099 &
+          sleep 1
+      - id: fix
+        uses: ./actions/fix
+        with:
+          test-command: python3 -c "import calc; assert calc.add(1, 2) == 3"
+          llm-base-url: http://127.0.0.1:8099/v1
+          output: ${{ runner.temp }}/result.json
+      - run: test "$STATUS" = fixed && grep -q 'return a + b' calc.py
+        env:
+          STATUS: ${{ steps.fix.outputs.status }}

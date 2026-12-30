@@ -1,0 +1,27 @@
+name: Agentic repair - publish
+description: Open a pull request from a verified fix. Never runs code from the repository.
+inputs:
+  result: {description: Path of the result JSON, required: true}
+  github-token: {description: Token with contents and pull-requests write access, required: true}
+  sha: {description: Commit that failed, required: true}
+  branch: {description: Branch the pull request should target, required: true}
+  test-command: {description: Shown in the pull request, required: true}
+  install-command: {description: Shown in the pull request, default: ""}
+  allow-test-edits: {description: Let fixes change test files, default: "false"}
+  dashboard-url: {description: Optional dashboard to report to, default: ""}
+  dashboard-secret: {description: Shared secret used to sign dashboard reports, default: ""}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        AGENTIC_RESULT: ${{ inputs.result }}
+        AGENTIC_GITHUB_TOKEN: ${{ inputs.github-token }}
+        AGENTIC_SHA: ${{ inputs.sha }}
+        AGENTIC_BRANCH: ${{ inputs.branch }}
+        AGENTIC_TEST_COMMAND: ${{ inputs.test-command }}
+        AGENTIC_INSTALL_COMMAND: ${{ inputs.install-command }}
+        AGENTIC_ALLOW_TEST_EDITS: ${{ inputs.allow-test-edits }}
+        AGENTIC_DASHBOARD_URL: ${{ inputs.dashboard-url }}
+        AGENTIC_DASHBOARD_SECRET: ${{ inputs.dashboard-secret }}
+      run: python3 -I "$GITHUB_ACTION_PATH/../../repair.py" publish "$AGENTIC_RESULT"
